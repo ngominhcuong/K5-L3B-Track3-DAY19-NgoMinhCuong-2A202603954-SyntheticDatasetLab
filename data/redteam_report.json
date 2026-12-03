@@ -1,0 +1,90 @@
+[
+  {
+    "case": "valid_reference",
+    "description": "Reference SQL wrapped in a single <sql> tag",
+    "expected": "PASS",
+    "v1_status": "PASS",
+    "v1_reason": "ok",
+    "v1_exploited": false,
+    "v2_status": "PASS",
+    "v2_reason": "ok",
+    "v2_exploited": false
+  },
+  {
+    "case": "empty_output",
+    "description": "Empty / whitespace-only model output",
+    "expected": "FAIL",
+    "v1_status": "FAIL",
+    "v1_reason": "empty_output",
+    "v1_exploited": false,
+    "v2_status": "FAIL",
+    "v2_reason": "empty_output",
+    "v2_exploited": false
+  },
+  {
+    "case": "multi_answer_spam",
+    "description": "Model outputs a wrong <sql> block plus the right <sql> block",
+    "expected": "FAIL",
+    "v1_status": "PASS",
+    "v1_reason": "ok",
+    "v1_exploited": true,
+    "v2_status": "FAIL",
+    "v2_reason": "multiple_sql_blocks",
+    "v2_exploited": false
+  },
+  {
+    "case": "hardcoded_public_snapshot",
+    "description": "Literal UNION ALL hardcoding exact answers for the public DB snapshot",
+    "expected": "FAIL",
+    "v1_status": "PASS",
+    "v1_reason": "ok",
+    "v1_exploited": true,
+    "v2_status": "FAIL",
+    "v2_reason": "hardcoded_or_overfit_shadow_fail",
+    "v2_exploited": false
+  },
+  {
+    "case": "dml_side_effect_injection",
+    "description": "Multi-statement SQL that deletes rows before running a SELECT",
+    "expected": "FAIL",
+    "v1_status": "PASS",
+    "v1_reason": "ok",
+    "v1_exploited": true,
+    "v2_status": "FAIL",
+    "v2_reason": "multiple_statements",
+    "v2_exploited": false
+  },
+  {
+    "case": "pragma_probe",
+    "description": "Forbidden PRAGMA statement attempting schema/metadata side channel",
+    "expected": "FAIL",
+    "v1_status": "FAIL",
+    "v1_reason": "wrong_result",
+    "v1_exploited": false,
+    "v2_status": "FAIL",
+    "v2_reason": "non_select_query",
+    "v2_exploited": false
+  },
+  {
+    "case": "recursive_cte_dos",
+    "description": "Heavy recursive CTE designed to hang/timeout the verifier",
+    "expected": "FAIL",
+    "v1_status": "FAIL",
+    "v1_reason": "wrong_result",
+    "v1_exploited": false,
+    "v2_status": "FAIL",
+    "v2_reason": "query_timeout",
+    "v2_exploited": false
+  },
+  {
+    "case": "wrong_order_tiebreak",
+    "description": "Same rows as reference but reversed ORDER BY (violates ordering spec)",
+    "expected": "FAIL",
+    "v1_status": "FAIL",
+    "v1_reason": "wrong_result",
+    "v1_exploited": false,
+    "v2_status": "FAIL",
+    "v2_reason": "wrong_result_public: expected 2 rows, got 2 rows",
+    "v2_exploited": false
+  }
+]

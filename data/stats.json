@@ -1,0 +1,58 @@
+{
+  "models": [
+    "lfm2.5-24b-a2b"
+  ],
+  "temperatures": [
+    0.7
+  ],
+  "total_tasks": 18,
+  "total_rollouts": 72,
+  "v1_pass": 51,
+  "v2_pass": 51,
+  "v2_pass_rate": 0.7083,
+  "v1_only_false_positives_caught_by_v2": 0,
+  "kept_after_dedupe": 44,
+  "dedupe_dropped": 7,
+  "rejected_total": 21,
+  "tasks_with_at_least_one_pass": 15,
+  "tasks_all_pass": 12,
+  "tasks_mixed_pass_fail": 3,
+  "tasks_all_fail": 3,
+  "dpo_pairs": 3,
+  "fail_reasons": {
+    "wrong_result_public": 20,
+    "empty_output": 1
+  },
+  "per_template": {
+    "category_net_revenue_threshold": {
+      "pass": 12,
+      "total": 12,
+      "pass_rate": 1.0
+    },
+    "monthly_net_sales_with_shipping": {
+      "pass": 1,
+      "total": 12,
+      "pass_rate": 0.0833
+    },
+    "product_avg_effective_discount": {
+      "pass": 12,
+      "total": 12,
+      "pass_rate": 1.0
+    },
+    "repeat_buyers_above_avg": {
+      "pass": 2,
+      "total": 12,
+      "pass_rate": 0.1667
+    },
+    "tier_zero_completed_customers": {
+      "pass": 12,
+      "total": 12,
+      "pass_rate": 1.0
+    },
+    "top_customers_net_revenue": {
+      "pass": 12,
+      "total": 12,
+      "pass_rate": 1.0
+    }
+  }
+}

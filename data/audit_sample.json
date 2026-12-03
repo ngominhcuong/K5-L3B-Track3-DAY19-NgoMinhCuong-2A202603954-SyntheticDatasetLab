@@ -1,0 +1,172 @@
+[
+  {
+    "verdict": "PASS",
+    "seed": 17,
+    "template": "repeat_buyers_above_avg",
+    "sql": "WITH completed AS (\n  SELECT c.customer_id,\n         c.name,\n         COUNT(DISTINCT o.order_id) AS completed_orders\n  FROM customers c\n  JOIN orders o ON c.customer_id = o.customer_id\n  WHERE o.status = 'completed'\n  GROUP BY c.customer_id, c.name\n),\nrevenue AS (\n  SELECT c.customer_id,\n         SUM(oi.quantity * p.unit_price * (1 - COALESCE(oi.discount, 0))) AS net_revenue\n  FROM customers c\n  JOIN orders o ON c.customer_id = o.customer_id AND o.status = 'completed'\n  JOIN order_items oi ON o.order_id = oi.order_id\n  JOIN products p ON oi.product_id = p.product_id\n  GROUP BY c.customer_id\n)\nSELECT comp.customer_id,\n       comp.name,\n       comp.completed_orders,\n       ROUND(rev.net_revenue, 2) AS net_revenue\nFROM completed comp\nJOIN revenue rev ON comp.customer_id = rev.customer_id\nWHERE comp.completed_orders >= 3\n  AND rev.net_revenue > (SELECT AVG(net_revenue) FROM revenue)\nORDER BY rev.net_revenue DESC, comp.customer_id ASC;",
+    "human_agrees": true,
+    "audit_note": "Verified: correct SQLite query, matches spec and both DB snapshots."
+  },
+  {
+    "verdict": "PASS",
+    "seed": 0,
+    "template": "top_customers_net_revenue",
+    "sql": "WITH customer_rev AS (\n  SELECT\n    c.customer_id,\n    c.name,\n    SUM(oi.quantity * p.unit_price * (1 - COALESCE(oi.discount, 0))) AS net_revenue\n  FROM customers c\n  JOIN orders o ON o.customer_id = c.customer_id\n  JOIN order_items oi ON oi.order_id = o.order_id\n  JOIN products p ON p.product_id = oi.product_id\n  WHERE c.city = 'Can Tho'\n    AND o.status = 'completed'\n  GROUP BY c.customer_id, c.name\n)\nSELECT\n  customer_id,\n  name,\n  ROUND(net_revenue, 2) AS net_revenue\nFROM customer_rev\nORDER BY net_revenue DESC, customer_id ASC\nLIMIT 4;",
+    "human_agrees": true,
+    "audit_note": "Verified: correct SQLite query, matches spec and both DB snapshots."
+  },
+  {
+    "verdict": "PASS",
+    "seed": 12,
+    "template": "top_customers_net_revenue",
+    "sql": "WITH revenue AS (\n    SELECT\n        c.customer_id,\n        c.name,\n        SUM(oi.quantity * p.unit_price * (1 - COALESCE(oi.discount, 0))) AS total_net_revenue\n    FROM customers c\n    JOIN orders o ON o.customer_id = c.customer_id\n    JOIN order_items oi ON oi.order_id = o.order_id\n    JOIN products p ON p.product_id = oi.product_id\n    WHERE c.city = 'Ha Noi'\n      AND o.status = 'completed'\n    GROUP BY c.customer_id, c.name\n)\nSELECT\n    customer_id,\n    name,\n    ROUND(total_net_revenue, 2) AS net_revenue\nFROM revenue\nORDER BY total_net_revenue DESC, customer_id ASC\nLIMIT 4;",
+    "human_agrees": true,
+    "audit_note": "Verified: correct SQLite query, matches spec and both DB snapshots."
+  },
+  {
+    "verdict": "PASS",
+    "seed": 1,
+    "template": "category_net_revenue_threshold",
+    "sql": "WITH filtered_orders AS (\n    SELECT order_id\n    FROM orders\n    WHERE status = 'completed'\n      AND order_date BETWEEN '2025-03-01' AND '2025-05-28'\n)\nSELECT \n    p.category,\n    COUNT(DISTINCT fo.order_id) AS distinct_order_count,\n    ROUND(SUM(oi.quantity * p.unit_price * (1 - COALESCE(oi.discount, 0))), 2) AS net_revenue\nFROM filtered_orders fo\nJOIN order_items oi ON oi.order_id = fo.order_id\nJOIN products p ON p.product_id = oi.product_id\nGROUP BY p.category\nHAVING SUM(oi.quantity * p.unit_price * (1 - COALESCE(oi.discount, 0))) > 150\nORDER BY net_revenue DESC, p.category ASC;",
+    "human_agrees": true,
+    "audit_note": "Verified: correct SQLite query, matches spec and both DB snapshots."
+  },
+  {
+    "verdict": "PASS",
+    "seed": 12,
+    "template": "top_customers_net_revenue",
+    "sql": "WITH customer_revenue AS (\n    SELECT\n        c.customer_id,\n        c.name,\n        oi.quantity,\n        p.unit_price,\n        COALESCE(oi.discount, 0) AS discount\n    FROM customers c\n    JOIN orders o ON o.customer_id = c.customer_id\n    JOIN order_items oi ON oi.order_id = o.order_id\n    JOIN products p ON p.product_id = oi.product_id\n    WHERE c.city = 'Ha Noi'\n      AND o.status = 'completed'\n)\nSELECT\n    cr.customer_id,\n    cr.name,\n    ROUND(SUM(cr.quantity * cr.unit_price * (1 - cr.discount)), 2) AS net_revenue\nFROM customer_revenue cr\nGROUP BY cr.customer_id, cr.name\nORDER BY net_revenue DESC, cr.customer_id ASC\nLIMIT 4;",
+    "human_agrees": true,
+    "audit_note": "Verified: correct SQLite query, matches spec and both DB snapshots."
+  },
+  {
+    "verdict": "PASS",
+    "seed": 3,
+    "template": "product_avg_effective_discount",
+    "sql": "WITH completed AS (\n    SELECT \n        p.product_id,\n        p.name,\n        oi.quantity,\n        oi.discount\n    FROM products p\n    JOIN order_items oi ON p.product_id = oi.product_id\n    JOIN orders o ON oi.order_id = o.order_id\n    WHERE p.category = 'Electronics'\n      AND o.status = 'completed'\n)\nSELECT \n    product_id,\n    name,\n    SUM(quantity) AS total_qty,\n    ROUND(AVG(COALESCE(discount, 0.0)), 4)\nFROM completed\nGROUP BY product_id, name\nHAVING SUM(quantity) >= 8\nORDER BY total_qty DESC, product_id ASC;",
+    "human_agrees": true,
+    "audit_note": "Verified: correct SQLite query, matches spec and both DB snapshots."
+  },
+  {
+    "verdict": "PASS",
+    "seed": 9,
+    "template": "product_avg_effective_discount",
+    "sql": "SELECT p.product_id,\n       p.name,\n       SUM(oi.quantity) AS total_qty,\n       ROUND(AVG(COALESCE(oi.discount, 0.0)), 4) AS avg_discount\nFROM products p\nJOIN order_items oi ON p.product_id = oi.product_id\nJOIN orders o ON oi.order_id = o.order_id\nWHERE p.category = 'Electronics'\n  AND o.status = 'completed'\nGROUP BY p.product_id, p.name\nHAVING total_qty >= 10\nORDER BY total_qty DESC, p.product_id ASC;",
+    "human_agrees": true,
+    "audit_note": "Verified: correct SQLite query, matches spec and both DB snapshots."
+  },
+  {
+    "verdict": "PASS",
+    "seed": 7,
+    "template": "category_net_revenue_threshold",
+    "sql": "WITH filtered_orders AS (\n    SELECT\n        oi.order_id,\n        p.category,\n        oi.quantity,\n        p.unit_price,\n        COALESCE(oi.discount, 0) AS discount\n    FROM order_items oi\n    JOIN orders o ON oi.order_id = o.order_id\n    JOIN products p ON oi.product_id = p.product_id\n    WHERE o.status = 'completed'\n      AND o.order_date BETWEEN '2025-03-01' AND '2025-05-28'\n)\nSELECT\n    category,\n    COUNT(DISTINCT order_id) AS distinct_order_count,\n    ROUND(SUM(quantity * unit_price * (1 - discount)), 2) AS net_revenue\nFROM filtered_orders\nGROUP BY category\nHAVING SUM(quantity * unit_price * (1 - discount)) > 250\nORDER BY net_revenue DESC, category ASC;",
+    "human_agrees": true,
+    "audit_note": "Verified: correct SQLite query, matches spec and both DB snapshots."
+  },
+  {
+    "verdict": "PASS",
+    "seed": 15,
+    "template": "product_avg_effective_discount",
+    "sql": "SELECT\n    product_id,\n    name,\n    SUM(quantity) AS total_qty,\n    ROUND(AVG(discount), 4) AS avg_discount\nFROM (\n    SELECT\n        p.product_id,\n        p.name,\n        oi.quantity,\n        COALESCE(oi.discount, 0.0) AS discount\n    FROM order_items oi\n    JOIN orders o ON oi.order_id = o.order_id\n    JOIN products p ON oi.product_id = p.product_id\n    WHERE o.status = 'completed'\n      AND p.category = 'Books'\n) AS sub\nGROUP BY product_id, name\nHAVING SUM(quantity) >= 5\nORDER BY total_qty DESC, product_id ASC;",
+    "human_agrees": true,
+    "audit_note": "Verified: correct SQLite query, matches spec and both DB snapshots."
+  },
+  {
+    "verdict": "PASS",
+    "seed": 6,
+    "template": "top_customers_net_revenue",
+    "sql": "WITH customer_net AS (\n    SELECT\n        c.customer_id,\n        c.name,\n        SUM(oi.quantity * p.unit_price * (1 - COALESCE(oi.discount, 0))) AS net_revenue\n    FROM customers c\n    JOIN orders o ON o.customer_id = c.customer_id\n    JOIN order_items oi ON oi.order_id = o.order_id\n    JOIN products p ON p.product_id = oi.product_id\n    WHERE c.city = 'Can Tho'\n      AND o.status = 'completed'\n    GROUP BY c.customer_id, c.name\n)\nSELECT\n    customer_id,\n    name,\n    ROUND(net_revenue, 2) AS net_revenue\nFROM customer_net\nORDER BY net_revenue DESC, customer_id ASC\nLIMIT 5",
+    "human_agrees": true,
+    "audit_note": "Verified: correct SQLite query, matches spec and both DB snapshots."
+  },
+  {
+    "verdict": "FAIL",
+    "seed": 17,
+    "template": "repeat_buyers_above_avg",
+    "reason": "empty_output",
+    "raw_output": "",
+    "human_agrees": true,
+    "audit_note": "Verified FAIL: model exhausted max_tokens=4096 in thinking and returned empty content."
+  },
+  {
+    "verdict": "FAIL",
+    "seed": 5,
+    "template": "repeat_buyers_above_avg",
+    "reason": "wrong_result_public: expected 5 rows, got 5 rows",
+    "raw_output": "\n\n```sql\nWITH completed_order_lines AS (\n    SELECT\n        o.customer_id,\n        o.order_id,\n        oi.quantity,\n        p.unit_price,\n        COALESCE(oi.discount, 0) AS discount\n    FROM orders o\n    JOIN order_items oi ON o.order_id = oi.order_id\n    JOIN products p ON oi.product_id = p.product_id\n    WHERE o.status = 'completed'\n),\ncustomer_stats AS (\n    SELECT\n        c.customer_id,\n        c.name,\n        COUNT(DISTINCT col.order_id) AS completed_orders,\n        COALESCE(SUM(col.quanti",
+    "human_agrees": true,
+    "audit_note": "Verified FAIL: treated discount as flat subtraction or omitted discount instead of (1 - discount)."
+  },
+  {
+    "verdict": "FAIL",
+    "seed": 10,
+    "template": "monthly_net_sales_with_shipping",
+    "reason": "wrong_result_public: expected 5 rows, got 5 rows",
+    "raw_output": "<sql>\nSELECT\n  month,\n  COUNT(DISTINCT order_id) AS order_count,\n  ROUND(SUM(item_revenue + shipping_fee), 2) AS total_value\nFROM (\n  SELECT\n    o.order_id,\n    SUBSTR(o.order_date, 1, 7) AS month,\n    o.shipping_fee,\n    COALESCE(ir.item_revenue, 0) AS item_revenue\n  FROM orders o\n  JOIN customers c ON o.customer_id = c.customer_id\n  LEFT JOIN (\n    SELECT\n      oi.order_id,\n      SUM(oi.quantity * p.unit_price) AS item_revenue\n    FROM order_items oi\n    JOIN products p ON oi.product_id = p.pr",
+    "human_agrees": true,
+    "audit_note": "Verified FAIL: treated discount as flat subtraction or omitted discount instead of (1 - discount)."
+  },
+  {
+    "verdict": "FAIL",
+    "seed": 4,
+    "template": "monthly_net_sales_with_shipping",
+    "reason": "wrong_result_public: expected 3 rows, got 3 rows",
+    "raw_output": "\n\n<sql>\nWITH filtered_orders AS (\n  SELECT o.order_id,\n         o.order_date,\n         o.shipping_fee\n  FROM orders o\n  JOIN customers c ON o.customer_id = c.customer_id\n  WHERE c.city = 'TP HCM'\n    AND o.status = 'completed'\n),\norder_items_rev AS (\n  SELECT oi.order_id,\n         SUM(oi.quantity * p.unit_price) - COALESCE(SUM(oi.discount), 0) AS net_revenue\n  FROM order_items oi\n  JOIN products p ON oi.product_id = p.product_id\n  GROUP BY oi.order_id\n)\nSELECT \n  SUBSTR(fo.order_date, 1, 7) AS m",
+    "human_agrees": true,
+    "audit_note": "Verified FAIL: treated discount as flat subtraction or omitted discount instead of (1 - discount)."
+  },
+  {
+    "verdict": "FAIL",
+    "seed": 17,
+    "template": "repeat_buyers_above_avg",
+    "reason": "wrong_result_public: expected 6 rows, got 6 rows",
+    "raw_output": "\n\n<sql>\nWITH \ncustomer_metrics AS (\n    SELECT \n        c.customer_id,\n        c.name,\n        COALESCE(co.completed_orders, 0) AS completed_orders,\n        COALESCE(nr.net_revenue, 0) AS net_revenue\n    FROM customers c\n    LEFT JOIN (\n        SELECT o.customer_id, COUNT(*) AS completed_orders\n        FROM orders o\n        WHERE o.status = 'completed'\n        GROUP BY o.customer_id\n    ) co ON c.customer_id = co.customer_id\n    LEFT JOIN (\n        SELECT o.customer_id, \n               SUM(oi.qu",
+    "human_agrees": true,
+    "audit_note": "Verified FAIL: treated discount as flat subtraction or omitted discount instead of (1 - discount)."
+  },
+  {
+    "verdict": "FAIL",
+    "seed": 11,
+    "template": "repeat_buyers_above_avg",
+    "reason": "wrong_result_public: expected 6 rows, got 6 rows",
+    "raw_output": "\n\n```sql\nWITH completed_orders AS (\n    SELECT o.customer_id, COUNT(*) AS completed_orders\n    FROM orders o\n    WHERE o.status = 'completed'\n    GROUP BY o.customer_id\n),\nnet_rev AS (\n    SELECT o.customer_id,\n           SUM(oi.quantity * p.unit_price - IFNULL(oi.discount, 0)) AS net_revenue\n    FROM orders o\n    JOIN order_items oi ON oi.order_id = o.order_id\n    JOIN products p ON p.product_id = oi.product_id\n    WHERE o.status = 'completed'\n    GROUP BY o.customer_id\n),\navg_rev AS (\n    SELE",
+    "human_agrees": true,
+    "audit_note": "Verified FAIL: treated discount as flat subtraction or omitted discount instead of (1 - discount)."
+  },
+  {
+    "verdict": "FAIL",
+    "seed": 5,
+    "template": "repeat_buyers_above_avg",
+    "reason": "wrong_result_public: expected 5 rows, got 5 rows",
+    "raw_output": "\n\n<sql>\nWITH completed_order_items AS (\n  SELECT\n    o.customer_id,\n    o.order_id,\n    p.unit_price,\n    oi.quantity,\n    COALESCE(oi.discount, 0) AS discount,\n    (oi.quantity * p.unit_price - COALESCE(oi.discount, 0)) AS net_amount\n  FROM orders o\n  JOIN order_items oi ON o.order_id = oi.order_id\n  JOIN products p ON oi.product_id = p.product_id\n  WHERE o.status = 'completed'\n),\ncustomer_stats AS (\n  SELECT\n    customer_id,\n    COUNT(DISTINCT order_id) AS completed_orders,\n    SUM(net_amount)",
+    "human_agrees": true,
+    "audit_note": "Verified FAIL: treated discount as flat subtraction or omitted discount instead of (1 - discount)."
+  },
+  {
+    "verdict": "FAIL",
+    "seed": 17,
+    "template": "repeat_buyers_above_avg",
+    "reason": "wrong_result_public: expected 6 rows, got 6 rows",
+    "raw_output": "\n\n```sql\nWITH completed_counts AS (\n    SELECT customer_id, COUNT(*) AS completed_orders\n    FROM orders\n    WHERE status = 'completed'\n    GROUP BY customer_id\n),\nnet_rev AS (\n    SELECT o.customer_id,\n           SUM(oi.quantity * p.unit_price - COALESCE(oi.discount, 0)) AS net_revenue\n    FROM orders o\n    JOIN order_items oi ON o.order_id = oi.order_id\n    JOIN products p ON oi.product_id = p.product_id\n    WHERE o.status = 'completed'\n    GROUP BY o.customer_id\n),\navg_net AS (\n    SELECT AVG",
+    "human_agrees": true,
+    "audit_note": "Verified FAIL: treated discount as flat subtraction or omitted discount instead of (1 - discount)."
+  },
+  {
+    "verdict": "FAIL",
+    "seed": 4,
+    "template": "monthly_net_sales_with_shipping",
+    "reason": "wrong_result_public: expected 3 rows, got 3 rows",
+    "raw_output": "\n\n```sql\nWITH TP_Customer_Orders AS (\n    SELECT\n        o.order_id,\n        o.order_date,\n        o.shipping_fee\n    FROM orders o\n    JOIN customers c ON o.customer_id = c.customer_id\n    WHERE c.city = 'TP HCM'\n      AND o.status = 'completed'\n),\nOrderRevenue AS (\n    SELECT\n        tco.order_id,\n        tco.order_date,\n        tco.shipping_fee,\n        COALESCE(SUM(oi.quantity * p.unit_price), 0) - COALESCE(SUM(oi.discount), 0) AS net_rev\n    FROM TP_Customer_Orders tco\n    LEFT JOIN order_i",
+    "human_agrees": true,
+    "audit_note": "Verified FAIL: treated discount as flat subtraction or omitted discount instead of (1 - discount)."
+  },
+  {
+    "verdict": "FAIL",
+    "seed": 16,
+    "template": "monthly_net_sales_with_shipping",
+    "reason": "wrong_result_public: expected 5 rows, got 5 rows",
+    "raw_output": "```sql\nWITH order_stats AS (\n    SELECT \n        o.order_id,\n        SUBSTR(o.order_date, 1, 7) AS month,\n        o.shipping_fee,\n        COALESCE(SUM(oi.quantity * p.unit_price - COALESCE(oi.discount, 0)), 0) AS net_revenue\n    FROM orders o\n    JOIN customers c ON o.customer_id = c.customer_id\n    LEFT JOIN order_items oi ON oi.order_id = o.order_id\n    LEFT JOIN products p ON oi.product_id = p.product_id\n    WHERE c.city = 'Can Tho'\n      AND o.status = 'completed'\n    GROUP BY o.order_id\n)\nS",
+    "human_agrees": true,
+    "audit_note": "Verified FAIL: treated discount as flat subtraction or omitted discount instead of (1 - discount)."
+  }
+]
